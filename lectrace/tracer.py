@@ -403,8 +403,16 @@ def _local_modules(names: set[str], source_dir: Path) -> dict[str, Path]:
         file = getattr(sys.modules.get(name), "__file__", None)
         if not file or name.split(".")[0] == "lectrace":
             continue
+        # Some modules carry a made-up relative __file__ (torch.ops says "_ops.py"),
+        # which resolve() would place in the lecture folder: only real files count.
+        if not Path(file).is_absolute():
+            continue
         path = Path(file).resolve()
-        if path.is_relative_to(source_dir) and "site-packages" not in path.parts:
+        if (
+            path.is_relative_to(source_dir)
+            and "site-packages" not in path.parts
+            and path.is_file()
+        ):
             found[name] = path
     return found
 
