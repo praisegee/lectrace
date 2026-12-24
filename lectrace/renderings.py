@@ -103,7 +103,7 @@ def link(
     s = style or None
     match arg:
         case None:
-            ref = Reference(**kwargs)
+            ref = url_reference(**kwargs) if kwargs.get("url") else Reference(**kwargs)
             _store().append(
                 Rendering(type="link", data=ref.label, style=s, external_link=ref)
             )

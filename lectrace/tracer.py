@@ -147,7 +147,7 @@ def execute(source: Path, inspect_all: bool = False) -> Trace:
 
     steps: list[Step] = []
     visible: set[str] = set()
-    stepovers: list[tuple[str, int]] = []
+    stepovers: set[tuple[str, int]] = set()
     # (name, step index, path, line, perf_counter) for each state's first hit.
     state_hits: list[tuple[str, int, str, int, float]] = []
     error: TraceError | None = None
@@ -230,11 +230,7 @@ def execute(source: Path, inspect_all: bool = False) -> Trace:
         ]
 
         if has(directives, STEPOVER):
-            key = (current.path, current.line_number)
-            if stepovers and stepovers[-1] == key:
-                stepovers.pop()
-            else:
-                stepovers.append(key)
+            stepovers.add((current.path, current.line_number))
 
         if _under_stepover(stack, stepovers):
             return on_line
@@ -417,13 +413,8 @@ def _local_modules(names: set[str], source_dir: Path) -> dict[str, Path]:
     return found
 
 
-def _under_stepover(stack: list[StackFrame], stepovers: list[tuple[str, int]]) -> bool:
-    for ancestor in stack[:-1]:
-        if any(
-            s[0] == ancestor.path and s[1] == ancestor.line_number for s in stepovers
-        ):
-            return True
-    return False
+def _under_stepover(stack: list[StackFrame], stepovers: set[tuple[str, int]]) -> bool:
+    return any((f.path, f.line_number) in stepovers for f in stack[:-1])
 
 
 _RENDER_FNS = frozenset(
