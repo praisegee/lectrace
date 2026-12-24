@@ -298,3 +298,23 @@ def test_helper_edits_are_seen_by_the_next_trace(tmp_path):
     # Without dropping the helper module, the second trace would reuse VALUE = 1.
     assert second.steps[-1].env["x"]["contents"] == 2
     assert [Path(d).name for d in second.dependencies] == ["_data.py"]
+
+
+def test_modules_with_a_made_up_file_are_not_dependencies(tmp_path, monkeypatch):
+    # torch.ops and torch.classes set __file__ to a bare "_ops.py"; the lecture
+    # folder has no such file, so recording it would break the next build.
+    helper = tmp_path / "_fake.py"
+    helper.write_text(textwrap.dedent("""
+        import sys, types
+        fake = types.ModuleType("fake_ops")
+        fake.__file__ = "_ops.py"
+        sys.modules["fake_ops"] = fake
+    """))
+    lecture = tmp_path / "lecture.py"
+    lecture.write_text("import _fake\n\ndef main():\n    x = 1\n")
+    # Built from the lecture folder, as `lectrace build` is, a bare name resolves into it.
+    monkeypatch.chdir(tmp_path)
+
+    trace = execute(lecture)
+
+    assert [Path(d).name for d in trace.dependencies] == ["_fake.py"]

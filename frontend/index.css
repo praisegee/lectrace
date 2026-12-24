@@ -1448,3 +1448,174 @@ body.resizing {
     --sidebar-width: 228px;
   }
 }
+
+/* ─── Explain card ─── */
+
+.explain-card {
+  position: fixed;
+  top: calc(var(--nav-height) + 12px);
+  right: 12px;
+  width: min(380px, calc(100vw - 24px));
+  max-height: 50vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  z-index: 250;
+}
+
+.explain-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-muted);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.explain-header button {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+}
+
+.explain-body {
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.explain-body--loading,
+.explain-body--needs-consent {
+  color: var(--color-muted);
+}
+
+.explain-progress-label {
+  display: flex;
+  justify-content: space-between;
+}
+
+.explain-progress {
+  width: 100%;
+  height: 6px;
+  margin: 6px 0;
+  accent-color: var(--color-accent);
+}
+
+.explain-download {
+  margin-top: 10px;
+  padding: 6px 12px;
+  font: inherit;
+  color: #fff;
+  background: var(--color-accent);
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.explain-body--error {
+  color: var(--color-error);
+}
+
+.explain-footer {
+  padding: 6px 12px;
+  font-size: 11px;
+  color: var(--color-muted);
+  border-top: 1px solid var(--color-border);
+}
+
+.explain-backend {
+  margin-left: auto;
+  font: inherit;
+  font-weight: 400;
+  color: inherit;
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+
+.explain-backend + button {
+  margin-left: 0;
+}
+
+.explain-cloud {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--color-muted);
+}
+
+.explain-cloud p {
+  margin: 0;
+}
+
+.explain-cloud label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.explain-cloud input:not([type="checkbox"]),
+.explain-cloud select {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 6px;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+}
+
+.explain-cloud select:disabled {
+  opacity: 0.7;
+}
+
+.explain-cloud .explain-remember {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.explain-error {
+  color: var(--color-error);
+}
+
+.explain-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.explain-actions .explain-download {
+  margin-top: 0;
+}
+
+.explain-checking {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.explain-download:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.explain-link {
+  padding: 0;
+  font: inherit;
+  color: var(--color-accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+}

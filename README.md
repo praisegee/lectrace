@@ -197,8 +197,18 @@ A mobile-responsive React app that works in any browser. Students need nothing i
 | `A`              | Toggle reveal animation            |
 | `E`              | Toggle variable panel              |
 | `F`              | Toggle fullscreen                  |
+| `X`              | Explain this step with an AI model |
 
 **Mobile:** swipe left/right to step, tap the Variables bar to expand the variable panel.
+
+### Explain this step
+
+Press `X` (Shift+X) or the sparkle button, and an AI model explains the current line using the code and the variable values at that step. The reader chooses where it runs:
+
+- **On this device** (default): a small model runs in the browser, on the GPU if there is one and on the CPU otherwise. The first use asks before downloading it (about 430 MB on the CPU). Nothing from the lecture leaves the device.
+- **Cloud model**: uses the reader's own Anthropic or OpenAI API key. Each explanation sends that step's code and variable values to the provider.
+
+AI can be wrong, and the small on-device model more often than a cloud one.
 
 ---
 

@@ -2,7 +2,7 @@ import {
   PlayIcon, PauseIcon, CodeIcon, PanelIcon,
   ExpandIcon, CompressIcon,
   StepBackIcon, StepFwdIcon, SkipBackIcon, SkipFwdIcon, StepOutIcon,
-  SidebarIcon, WrapIcon,
+  SidebarIcon, WrapIcon, SparkleIcon,
 } from "../icons";
 import type { NamedState } from "../../types/trace";
 
@@ -19,6 +19,7 @@ interface Props {
   wrapMode: boolean;
   hideEnv: boolean;
   isFullscreen: boolean;
+  explainOpen: boolean;
   onToggleSidebar: () => void;
   onStepForward: () => void;
   onStepBackward: () => void;
@@ -30,14 +31,15 @@ interface Props {
   onToggleWrap: () => void;
   onToggleEnv: () => void;
   onToggleFullscreen: () => void;
+  onToggleExplain?: () => void;
 }
 
 export function NavigationBar({
   path, title, stepIndex, totalSteps, states, currentState, onGotoStep,
-  rawMode, animateMode, wrapMode, hideEnv, isFullscreen,
+  rawMode, animateMode, wrapMode, hideEnv, isFullscreen, explainOpen,
   onToggleSidebar,
   onStepForward, onStepBackward, onStepOverForward, onStepOverBackward, onStepUp,
-  onToggleRaw, onToggleAnimate, onToggleWrap, onToggleEnv, onToggleFullscreen,
+  onToggleRaw, onToggleAnimate, onToggleWrap, onToggleEnv, onToggleFullscreen, onToggleExplain,
 }: Props) {
   const pct = totalSteps > 1 ? (stepIndex / (totalSteps - 1)) * 100 : 0;
 
@@ -75,6 +77,11 @@ export function NavigationBar({
           <button title="Toggle variables panel [E]" onClick={onToggleEnv} className={!hideEnv ? "active" : ""}>
             <PanelIcon />
           </button>
+          {onToggleExplain && (
+            <button title="Explain this step with a local AI model [X]" onClick={onToggleExplain} className={explainOpen ? "active" : ""}>
+              <SparkleIcon />
+            </button>
+          )}
           <button
             title={isFullscreen ? "Exit fullscreen [F]" : "Fullscreen presentation [F]"}
             onClick={onToggleFullscreen}

@@ -101,7 +101,7 @@ function CallStack({ stack }: { stack: StackFrame[] }) {
   );
 }
 
-function buildEnv(trace: Trace, stepIndex: number): Record<string, Value> {
+export function buildEnv(trace: Trace, stepIndex: number): Record<string, Value> {
   const current = trace.steps[stepIndex];
   const envs: Record<string, Value | null>[] = [];
 

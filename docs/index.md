@@ -39,6 +39,7 @@ lectrace gives you that without any frontend work. Write Python, add a few comme
 - **Directives** — `@inspect`, `@hide`, `@stepover`, `@clear`, `@state` as inline comments
 - **Custom type rendering** — implement `__lectrace__` on any class
 - **Zero configuration** — auto-discovers lecture files, deploys to GitHub Pages with one command
+- **Explain this step** — an AI model explains the current line, on the reader's own device or with their API key
 - **Animation mode** — progressively reveal code as you step through it
 
 ---

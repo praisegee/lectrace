@@ -107,6 +107,9 @@ function renderValue(value: Value, depth: number): React.ReactNode {
   return <span>{String(value.contents)}</span>;
 }
 
+// How many values of a primitive list show before the rest fold into "+N more".
+const LIST_PREVIEW = 6;
+
 function ListValue({ items, label, depth }: { items: Value[]; label: string; depth: number }) {
   const [expanded, setExpanded] = useState(items.length <= 3);
 
@@ -115,7 +118,7 @@ function ListValue({ items, label, depth }: { items: Value[]; label: string; dep
   const allPrimitive = items.every(isPrimitive);
 
   // Short primitive list: inline
-  if (allPrimitive && items.length <= 3) {
+  if (allPrimitive && items.length <= LIST_PREVIEW) {
     return (
       <span className="value-list-inline">
         [{items.map((v, i) => (
@@ -130,8 +133,8 @@ function ListValue({ items, label, depth }: { items: Value[]; label: string; dep
 
   // Long primitive list: truncated inline
   if (allPrimitive) {
-    const preview = items.slice(0, 6);
-    const rest = items.length - 6;
+    const preview = items.slice(0, LIST_PREVIEW);
+    const rest = items.length - LIST_PREVIEW;
     return expanded ? (
       <span className="value-list-inline">
         <button className="value-toggle" onClick={() => setExpanded(false)}>▼</button>

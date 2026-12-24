@@ -142,3 +142,11 @@ export function ChevronDownIcon({ size }: { size?: number }) {
 export function ChevronUpIcon({ size }: { size?: number }) {
   return <Svg size={size}><polyline points="4,10 8,6 12,10" /></Svg>;
 }
+
+export function SparkleIcon({ size }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <path d="M8 1.5 9.4 6.6 14.5 8 9.4 9.4 8 14.5 6.6 9.4 1.5 8 6.6 6.6Z" />
+    </Svg>
+  );
+}
