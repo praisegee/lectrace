@@ -43,7 +43,7 @@ const MODELS: Record<"f16" | "f32", ModelRecord> = {
 };
 
 const DOWNLOAD_MB = 290;
-const RETRIES = 2;
+const RETRIES = 5;
 
 /** The model on the GPU, through WebLLM in a Web Worker. */
 export function webllmBackend(f16: boolean): Backend {
@@ -55,6 +55,8 @@ export function webllmBackend(f16: boolean): Backend {
   // Settles when the running answer has stopped, so unload() doesn't pull the
   // engine out from under it.
   let answering = Promise.resolve();
+  // Rejects if the worker dies. WebLLM doesn't notice that, and would wait forever.
+  let crashed: Promise<never> = new Promise(() => {});
 
   return {
     id: "gpu",
@@ -72,10 +74,12 @@ export function webllmBackend(f16: boolean): Backend {
       for (let attempt = 1; ; attempt++) {
         const thread = new Worker(new URL("./webllm.worker.ts", import.meta.url), { type: "module" });
         try {
-          const started = await CreateWebWorkerMLCEngine(thread, record.model_id, {
+          const died = workerCrash(thread);
+          const started = await Promise.race([died, CreateWebWorkerMLCEngine(thread, record.model_id, {
             appConfig: { model_list: [record] },
             initProgressCallback: ({ progress, text }) => onProgress(progress, describe(progress, text)),
-          });
+          })]);
+          crashed = died;
           if (run !== loads) throw new Error("The model was unloaded while it loaded.");
           engine = started;
           worker = thread;
@@ -99,12 +103,17 @@ export function webllmBackend(f16: boolean): Backend {
       const stop = () => llm.interruptGenerate();
       signal.addEventListener("abort", stop, { once: true });
       try {
-        const stream = await llm.chat.completions.create({
+        const stream = await Promise.race([crashed, llm.chat.completions.create({
           messages, stream: true, max_tokens: maxTokens, temperature,
           // A small model drifts and repeats itself in long answers, so penalise repeats.
           repetition_penalty: 1.15,
-        });
-        for await (const chunk of stream) yield chunk.choices[0]?.delta.content ?? "";
+        })]);
+        const chunks = stream[Symbol.asyncIterator]();
+        for (;;) {
+          const { value, done } = await Promise.race([crashed, chunks.next()]);
+          if (done) break;
+          yield value.choices[0]?.delta.content ?? "";
+        }
         complete = true;
       } finally {
         signal.removeEventListener("abort", stop);
@@ -124,6 +133,15 @@ export function webllmBackend(f16: boolean): Backend {
       old.worker?.terminate();
     },
   };
+}
+
+function workerCrash(worker: Worker): Promise<never> {
+  const crash = new Promise<never>((_, reject) => {
+    worker.addEventListener("error", (e) => reject(new Error(e.message || "The model stopped unexpectedly.")));
+  });
+  // It is only listened to during a load or an answer, so a crash between them isn't unhandled.
+  crash.catch(() => {});
+  return crash;
 }
 
 /** True when a load failed for lack of network, which falling back to the CPU won't fix. */

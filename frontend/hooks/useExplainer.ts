@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Backend, ChatMessage, ModelOption, PromptBudget } from "../llm/types";
-import { acquire, release } from "../llm/engine";
+import { acquire, release, releaseWhenIdle } from "../llm/engine";
 import { wllamaBackend } from "../llm/wllama";
 import { isNetworkError, webllmBackend } from "../llm/webllm";
 import { detectLocal } from "../llm/detect";
@@ -86,6 +86,7 @@ export function useExplainer() {
   useEffect(() => () => {
     latest.current++;
     generation?.abort();
+    releaseWhenIdle();
   }, []);
 
   const consent = useCallback(() => {
@@ -122,7 +123,9 @@ export function useExplainer() {
   }, [cloud]);
 
   /** Explain one step. `key` names the step; `build` makes a prompt sized for the backend. */
-  const explain = useCallback(async (key: string, build: (budget: PromptBudget) => ChatMessage[]) => {
+  const explain = useCallback(async (
+    key: string, build: (budget: PromptBudget) => ChatMessage[], restarted = false,
+  ): Promise<void> => {
     const run = ++latest.current;
     const isCurrent = () => run === latest.current;
 
@@ -164,8 +167,16 @@ export function useExplainer() {
       for await (const chunk of stream) {
         if (!isCurrent()) return;
         answer += chunk;
+        const whole = llm.budget === "small" ? firstSentences(answer) : null;
+        if (whole) {
+          // Enough said: stop here, rather than let a small model ramble on.
+          answer = whole;
+          controller.abort();
+          break;
+        }
         setText(answer);
       }
+      setText(answer);
       cache.current.set(cacheKey, answer);
       setStatus("done");
     } catch (e) {
@@ -181,15 +192,19 @@ export function useExplainer() {
         setLocal(cpu);
         return;
       }
+      // The CPU engine can crash (a browser short of memory, say). A fresh one usually
+      // works, so restart it once before bothering the reader.
+      if (backend.id === "cpu" && !restarted && isEngineCrash(e)) {
+        console.warn("lectrace explain: the model stopped, restarting it.", e);
+        await release();
+        if (isCurrent()) return explain(key, build, true);
+        return;
+      }
       console.error("lectrace explain:", e);
       // A broken on-device engine is rebuilt on the next request; a cloud error
       // (a refused key, say) is no reason to drop the model loaded on the device.
       if (backend.id !== "cloud") void release();
-      const download = backend.id !== "cloud"
-        && (isNetworkError(e) || (e as { type?: string }).type === "download_error");
-      setText(download
-        ? "the model didn't finish downloading. Check your internet connection, then try again."
-        : e instanceof Error ? e.message : String(e));
+      setText(backend.id === "cloud" ? messageOf(e) : describeLocalError(e));
       setStatus("error");
     }
   // consents is read through localStorage; listing it reruns explain() after consent.
@@ -199,6 +214,41 @@ export function useExplainer() {
     status, text, progress, explain, consent, fellBack,
     choice, choose, backend, cloud, configureCloud, resetCloud,
   };
+}
+
+const MAX_SENTENCES = 3;
+
+/** The first few sentences, once there is text after them; null until then. */
+function firstSentences(text: string): string | null {
+  // A sentence ends with a stop, a space and something that can start the next one,
+  // so "3.5", "e.g. low" and "numbers[2]." inside code don't count as ends.
+  const ends = [...text.matchAll(/[.!?][)"'`*]*(?=\s+[A-Z`"*(])/g)];
+  const last = ends[MAX_SENTENCES - 1];
+  return last ? text.slice(0, last.index + last[0].length) : null;
+}
+
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const nameOf = (e: unknown) => (e as { name?: string } | null)?.name ?? "";
+const isDownloadError = (e: unknown) =>
+  isNetworkError(e) || (e as { type?: string } | null)?.type === "download_error" || /incomplete (download|part)/i.test(messageOf(e));
+
+/** True if the engine itself failed, as opposed to the network, the disk or another tab. */
+function isEngineCrash(e: unknown): boolean {
+  return !isDownloadError(e) && !["QuotaExceededError", "NoModificationAllowedError"].includes(nameOf(e));
+}
+
+/** What went wrong with an on-device model, and what the reader can do about it. */
+function describeLocalError(e: unknown): string {
+  if (nameOf(e) === "QuotaExceededError") {
+    return "there isn't enough free storage for the model. Free some disk space (a private window also has less), or choose a cloud model.";
+  }
+  if (nameOf(e) === "NoModificationAllowedError") {
+    return "another tab is downloading the model. Wait for it to finish, then try again.";
+  }
+  if (isDownloadError(e)) {
+    return "the model didn't finish downloading. Check your internet connection, then try again: it continues from where it stopped.";
+  }
+  return `the model stopped (${messageOf(e)}). Close other tabs to free memory and try again, or choose a cloud model.`;
 }
 
 function readCloudChoice(): CloudChoice | null {

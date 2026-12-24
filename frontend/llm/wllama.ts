@@ -9,7 +9,11 @@ const WASM_URL = "https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/wasm/wll
 const MODEL_FILE = "qwen2.5-coder-0.5b-instruct-q4_0.gguf";
 const MODEL_URL = "https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/"
   + "ebb2015119c907b064c512bf053e945850b5875f/" + MODEL_FILE;
+const MODEL_BYTES = 428_730_240;
 const CONTEXT_TOKENS = 2048;
+const MB = 1024 * 1024;
+// How long unload() waits for a cancelled answer to wind down. A crashed engine never does.
+const WIND_DOWN_MS = 3000;
 
 /** The model on the CPU, in WebAssembly: it works in every browser that runs the viewer. */
 export function wllamaBackend(): Backend {
@@ -54,7 +58,21 @@ export function wllamaBackend(): Backend {
           // A small model drifts and repeats itself in long answers, so penalise repeats.
           temperature, max_tokens: maxTokens, penalty_repeat: 1.15,
         });
-        for await (const chunk of stream) yield chunk.choices[0]?.delta.content ?? "";
+        const chunks = stream[Symbol.asyncIterator]();
+        try {
+          for (;;) {
+            const { value, done } = await chunks.next();
+            if (done) return;
+            yield value.choices[0]?.delta.content ?? "";
+          }
+        } finally {
+          // After a cancel, wllama still has to stop the engine and then reports the
+          // cancel as an error. Read on until it has, without holding up the reader.
+          const drained = drain(chunks);
+          const settle = finished;
+          finished = () => {};
+          void drained.then(settle);
+        }
       } finally {
         finished();
       }
@@ -62,18 +80,25 @@ export function wllamaBackend(): Backend {
 
     async unload() {
       loads++;
-      await answering;
       const old = llm;
       llm = null;
+      await Promise.race([answering, new Promise((resolve) => setTimeout(resolve, WIND_DOWN_MS))]);
       await old?.exit();
     },
   };
 }
 
 async function start(progress: (loaded: number, total: number) => void): Promise<Wllama> {
-  const { Wllama } = await import("@wllama/wllama");
+  const { Wllama, DOWNLOAD_CONFIG } = await import("@wllama/wllama");
+  // When the connection drops, wllama keeps only the finished parts at the start of
+  // the file. Its 32 MB parts, noted every 256 MB, lose most of the work on a poor
+  // connection; these lose at most a few seconds of it, even if the tab closes.
+  DOWNLOAD_CONFIG.partSize = 4 * MB;
+  DOWNLOAD_CONFIG.savePrefixEvery = 4 * MB;
   const llm = new Wllama({ default: WASM_URL }, { suppressNativeLog: true, allowOffline: true });
   try {
+    await checkSpace(llm);
+    await download(llm, progress);
     await llm.loadModelFromUrl(MODEL_URL, {
       n_ctx: CONTEXT_TOKENS,
       // Keep every layer on the CPU: WebLLM is what runs the model on a GPU.
@@ -84,6 +109,51 @@ async function start(progress: (loaded: number, total: number) => void): Promise
   } catch (e) {
     await llm.exit().catch(() => {});
     throw e;
+  }
+}
+
+const DOWNLOAD_RETRIES = 5;
+
+/**
+ * Get the model into the browser's storage. wllama gives up after a few failures in
+ * a row, so go on for as long as the tries get further, each from where the last stopped.
+ */
+async function download(llm: Wllama, progress: (loaded: number, total: number) => void): Promise<void> {
+  let best = 0;
+  for (let failures = 0; ;) {
+    let reached = 0;
+    try {
+      await llm.modelManager.getModelOrDownload({ url: MODEL_URL }, {
+        progressCallback: ({ loaded, total }) => {
+          reached = Math.max(reached, loaded);
+          progress(loaded, total);
+        },
+      });
+      return;
+    } catch (e) {
+      const permanent = e instanceof DOMException && ["QuotaExceededError", "NoModificationAllowedError"].includes(e.name);
+      failures = reached > best + 4 * MB ? 0 : failures + 1;
+      best = Math.max(best, reached);
+      if (permanent || !navigator.onLine || failures > DOWNLOAD_RETRIES) throw e;
+      await new Promise((resolve) => setTimeout(resolve, 1000 * failures));
+    }
+  }
+}
+
+async function drain(chunks: AsyncIterator<unknown>): Promise<void> {
+  try {
+    while (!(await chunks.next()).done);
+  } catch { /* the cancel, reported as an error */ }
+}
+
+/** Fail before the download, not most of the way through it, if the browser can't store the model. */
+async function checkSpace(llm: Wllama): Promise<void> {
+  const { quota, usage } = await navigator.storage?.estimate?.().catch(() => ({})) as StorageEstimate ?? {};
+  if (quota === undefined || usage === undefined) return;
+  const cache = llm.cacheManager;
+  const stored = Math.max(0, await cache.getSize(await cache.getNameFromURL(MODEL_URL)).catch(() => 0));
+  if (quota - usage < MODEL_BYTES - stored) {
+    throw new DOMException("Not enough storage for the model.", "QuotaExceededError");
   }
 }
 

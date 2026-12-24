@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Component, type ReactNode, useEffect, useState } from "react";
 import type { Trace } from "../../types/trace";
 import type { ModelOption } from "../../llm/types";
 import { PROVIDERS, type ProviderId, mergeModels } from "../../llm/providers";
@@ -16,7 +16,30 @@ interface Props {
   onClose: () => void;
 }
 
-export function ExplainCard({ trace, tracePath, stepIndex, onClose }: Props) {
+/** The card is an extra: if it breaks, only it closes, never the lecture behind it. */
+class CardBoundary extends Component<{ onClose: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(e: unknown) { console.error("lectrace explain:", e); }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="explain-card">
+        <div className="explain-header">
+          <span>Explain</span>
+          <button onClick={this.props.onClose} aria-label="Close explanation"><CloseIcon size={14} /></button>
+        </div>
+        <div className="explain-body explain-body--error">Explanations don't work in this browser. The lecture itself isn't affected.</div>
+      </div>
+    );
+  }
+}
+
+export function ExplainCard(props: Props) {
+  return <CardBoundary onClose={props.onClose}><Explain {...props} /></CardBoundary>;
+}
+
+function Explain({ trace, tracePath, stepIndex, onClose }: Props) {
   const {
     status, text, progress, explain, consent, fellBack,
     choice, choose, backend, cloud, configureCloud, resetCloud,

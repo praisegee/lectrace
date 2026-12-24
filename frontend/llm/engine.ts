@@ -6,9 +6,19 @@ import type { Backend, Progress } from "./types";
 let active: { backend: Backend; ready: Promise<void> } | null = null;
 // Progress goes to whoever asked last, so a step opened mid-download still shows it.
 let listener: Progress = () => {};
+let idle: ReturnType<typeof setTimeout> | undefined;
+// Reopening within this time is instant; after it, the model reloads from the browser's cache.
+const IDLE_MS = 5 * 60 * 1000;
+
+/** Nobody is reading explanations: free the model's memory (about half a gigabyte) if that lasts. */
+export function releaseWhenIdle(): void {
+  clearTimeout(idle);
+  idle = setTimeout(() => void release(), IDLE_MS);
+}
 
 /** Load `backend`, unloading the other on-device backend if one was loaded, and wait until it's ready. */
 export async function acquire(backend: Backend, onProgress: Progress): Promise<Backend> {
+  clearTimeout(idle);
   if (backend.id === "cloud") {
     await backend.load(onProgress);
     return backend;
