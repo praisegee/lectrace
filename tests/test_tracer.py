@@ -95,6 +95,28 @@ def test_stepover_does_not_enter_function():
     assert "helper" not in function_names
 
 
+def test_stepover_in_loop_skips_every_pass():
+    path = _write("""
+        def main():
+            for i in range(4):
+                a = helper(i)  # @stepover
+                b = helper(  # @stepover
+                    a
+                )
+            c = other()
+
+        def helper(x):
+            return x + 1
+
+        def other():
+            return 5
+    """)
+    trace = execute(path)
+    function_names = {frame.function_name for s in trace.steps for frame in s.stack}
+    assert "helper" not in function_names
+    assert "other" in function_names
+
+
 def test_helper_function_locals_shown_automatically():
     path = _write("""
         def main():
