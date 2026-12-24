@@ -23,7 +23,7 @@ def main() -> None:
     )
 
     serve_p = sub.add_parser(
-        "serve", help="Build and serve locally with auto-reload on save"
+        "serve", help="Build and serve locally, rebuilding on save"
     )
     serve_p.add_argument("files", nargs="*", type=Path, metavar="FILE")
     serve_p.add_argument("--port", "-p", type=int, default=7000)

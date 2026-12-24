@@ -127,4 +127,4 @@ Always preview locally before pushing:
 lectrace serve
 ```
 
-Builds and serves at `http://localhost:7000` with live reload on file save.
+Builds and serves at `http://localhost:7000` and rebuilds when you save a file. Refresh the browser to see the change.
