@@ -11,7 +11,7 @@ from lectrace.renderings import (
     video,
 )
 
-__version__ = "1.1.39"
+__version__ = "1.1.40"
 
 __all__ = [
     "text",

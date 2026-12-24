@@ -50,7 +50,7 @@ def _parse_bs4(html: str, url: str, **kwargs) -> Reference:
         ]
     else:
         authors = [
-            _collapse(t["content"])
+            _author_name(t["content"])
             for t in soup.find_all("meta", {"name": "citation_author"})
         ]
     date = meta("citation_date").replace("/", "-")
@@ -74,7 +74,7 @@ def _parse_stdlib(html: str, url: str, **kwargs) -> Reference:
     title = _collapse(meta.get("citation_title", ""))
     raw_authors = meta.get("citation_author", [])
     authors = [
-        _collapse(a)
+        _author_name(a)
         for a in (raw_authors if isinstance(raw_authors, list) else [raw_authors])
     ]
     date = meta.get("citation_date", "").replace("/", "-")
@@ -109,6 +109,12 @@ class _MetaParser(HTMLParser):
                 ) + [val]
             else:
                 self.meta[key] = val
+
+
+def _author_name(text: str) -> str:
+    """arXiv's meta tags say "Last, First"; the page itself says "First Last"."""
+    last, _, first = _collapse(text).partition(", ")
+    return f"{first} {last}".strip()
 
 
 def _collapse(text: str) -> str:
