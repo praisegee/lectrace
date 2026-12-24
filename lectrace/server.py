@@ -89,6 +89,11 @@ def _make_handler(root: Path):
             # Make the browser revalidate every file, so a rebuild or a lectrace
             # upgrade is picked up on reload instead of served from cache.
             self.send_header("Cache-Control", "no-cache")
+            # Browsers only give a page several threads when it is isolated like this,
+            # and the on-device model runs up to twice as fast with them. "credentialless"
+            # still lets a lecture show images and videos from other sites.
+            self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+            self.send_header("Cross-Origin-Embedder-Policy", "credentialless")
             super().end_headers()
 
         def log_message(self, fmt, *args):
