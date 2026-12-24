@@ -8,6 +8,8 @@ import { NavigationBar } from "./NavigationBar";
 import { LinesPanel } from "./LinesPanel";
 import { EnvPanel } from "./EnvPanel";
 import { MobileBottomNav } from "./MobileBottomNav";
+import { ExplainCard } from "./ExplainCard";
+import { canExplain } from "../../hooks/useExplainer";
 import { ChevronDownIcon, ChevronUpIcon } from "../icons";
 
 interface Props {
@@ -54,6 +56,8 @@ export function TraceViewer({ onToggleSidebar }: Props) {
     setParams((p) => { p.get(key) ? p.delete(key) : p.set(key, val); return p; });
   const toggleAnimate = () =>
     setParams((p) => { animateMode ? p.set("animate", "0") : p.delete("animate"); return p; });
+  const [explainOpen, setExplainOpen] = useState(false);
+  const toggleExplain = () => canExplain && setExplainOpen((o) => !o);
   const toggleWrap = () =>
     setParams((p) => { wrapMode ? p.set("wrap", "0") : p.delete("wrap"); return p; });
 
@@ -120,6 +124,7 @@ export function TraceViewer({ onToggleSidebar }: Props) {
     W: toggleWrap,
     E: () => toggle("hideEnv", "1"),
     F: toggleFullscreen,
+    X: toggleExplain,
   }, [trace, stepParam, rawMode, animateMode, wrapMode, hideEnv, isFullscreen]);
 
   if (!tracePath) return null;
@@ -197,6 +202,7 @@ export function TraceViewer({ onToggleSidebar }: Props) {
         wrapMode={wrapMode}
         hideEnv={hideEnv}
         isFullscreen={isFullscreen}
+        explainOpen={explainOpen}
         onToggleSidebar={onToggleSidebar}
         onStepForward={stepForward}
         onStepBackward={stepBackward}
@@ -208,6 +214,7 @@ export function TraceViewer({ onToggleSidebar }: Props) {
         onToggleWrap={toggleWrap}
         onToggleEnv={() => toggle("hideEnv", "1")}
         onToggleFullscreen={toggleFullscreen}
+        onToggleExplain={canExplain ? toggleExplain : undefined}
       />
       <div className="viewer-body" ref={bodyRef}>
         <div
@@ -255,6 +262,14 @@ export function TraceViewer({ onToggleSidebar }: Props) {
         onStepOverForward={stepOverForward}
         onStepUp={stepUp}
       />
+      {explainOpen && (
+        <ExplainCard
+          trace={trace}
+          tracePath={tracePath}
+          stepIndex={stepIndex}
+          onClose={() => setExplainOpen(false)}
+        />
+      )}
       {trace.metadata.error && (
         <div className="trace-error-banner">
           ⚠ Execution raised {trace.metadata.error.exception_type}: {trace.metadata.error.message}

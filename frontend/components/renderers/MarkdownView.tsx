@@ -8,19 +8,28 @@ import "katex/dist/katex.min.css";
 interface Props {
   content: string;
   style?: React.CSSProperties;
+  /**
+   * Text that didn't come from the lecture's author, such as a model's answer.
+   * Images are dropped: text planted in a lecture could get a model to write an
+   * image whose URL carries data to another site, and an image loads unasked.
+   */
+  untrusted?: boolean;
 }
+
+const NO_IMAGES = ["img"];
 
 const rehypePlugins = [
   rehypeKatex,
   [rehypeExternalLinks, { target: "_blank", rel: ["noopener", "noreferrer"] }],
 ] as any;
 
-export function MarkdownView({ content, style }: Props) {
+export function MarkdownView({ content, style, untrusted }: Props) {
   return (
     <div style={style} className="markdown-content">
       <ReactMarkdown
         remarkPlugins={[remarkMath, remarkGfm]}
         rehypePlugins={rehypePlugins}
+        disallowedElements={untrusted ? NO_IMAGES : undefined}
       >
         {content}
       </ReactMarkdown>
